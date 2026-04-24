@@ -1,0 +1,10 @@
+services:
+
+  nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:latest
+    container_name: nginx-exporter
+    command:
+      - --nginx.scrape-uri=http://[IP_ADDRESS]/stub_status #PROVIDE TARGET NGINX IP ADDRESS HERE
+    ports:
+      - "9113:9113"
+    restart: always
