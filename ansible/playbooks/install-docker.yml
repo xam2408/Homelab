@@ -1,0 +1,73 @@
+---
+- name: Install of Docker and Compose (Debian & Alpine)
+  hosts: docker_hosts
+  become: yes
+
+  tasks:
+    - block:
+        - name: "[Debian] Installing dependencies"
+          apt:
+            name: [ca-certificates, curl, gnupg, lsb-release]
+            state: present
+            update_cache: yes
+
+        - name: "[Debian] Creating keyrings directory"
+          file:
+            path: /etc/apt/keyrings
+            state: directory
+            mode: '0755'
+
+        - name: "[Debian] Downloading GPG key to keyrings folder"
+          get_url:
+            url: "https://download.docker.com/linux/{{ ansible_distribution | lower }}/gpg"
+            dest: /etc/apt/keyrings/docker.asc
+            mode: '0644'
+
+        - name: "[Debian] Adding Docker repository"
+          apt_repository:
+            repo: "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/{{ ansible_distribution | lower }} {{ ansible_distribution_release }} stable"
+            state: present
+            filename: docker  
+
+        - name: "[Debian] Installing Docker and Compose Plugin"
+          apt:
+            name: [docker-ce, docker-ce-cli, containerd.io, docker-compose-plugin]
+            state: present
+            update_cache: yes
+      when: ansible_os_family == "Debian"
+
+    - block:
+        - name: "[Alpine] Installing Docker and Compose"
+          apk:
+            name: [docker, docker-cli-compose]
+            state: present
+            update_cache: yes
+
+        - name: "[Alpine] Adding Docker to autostart"
+          service:
+            name: docker
+            enabled: yes
+            state: started
+      when: ansible_os_family == "Alpine"
+
+    - name: Starting Docker (for systems with systemd)
+      systemd:
+        name: docker
+        state: started
+        enabled: yes
+      when: ansible_service_mgr == "systemd"
+
+    - name: Adding user to docker group
+      user:
+        name: "{{ ansible_user | default('root') }}"
+        groups: docker
+        append: yes
+
+    - name: Test - Checking Compose version
+      command: docker compose version
+      register: compose_version
+      changed_when: false
+
+    - name: Display result
+      debug:
+        msg: "{{ compose_version.stdout }}"
